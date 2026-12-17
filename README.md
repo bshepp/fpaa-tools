@@ -50,17 +50,24 @@ Two more Pi 5 notes baked into the driver:
 **On a Raspberry Pi (drives real hardware):**
 
 ```bash
-git clone https://github.com/bshepp/fpaa-tools
-cd fpaa-tools
-pip install -e ".[hardware]"   # pulls spidev, rpi-lgpio, gpiod (Pi-only wheels)
+pip install "fpaa-tools[hardware]"   # adds spidev, rpi-lgpio, gpiod
 ```
 
 **On any host (no Pi, no hardware)** — the pure-logic layers (AHF parsing, reconfig
-diffing, measurement analysis) install and test anywhere:
+diffing, measurement analysis) install and run anywhere:
 
 ```bash
-pip install -e ".[dev]"        # numpy + pytest only
-pytest                         # no hardware needed
+pip install fpaa-tools               # numpy only
+```
+
+**From source** — for development, or to get `examples/` (including the `4osc.ahf`
+first-light configuration), which the PyPI package does not install:
+
+```bash
+git clone https://github.com/bshepp/fpaa-tools
+cd fpaa-tools
+pip install -e ".[dev]"              # on a Pi: ".[hardware,dev]"
+pytest                               # no hardware needed
 ```
 
 > `requirements.txt` is the **Pi runtime** dependency set and expects Pi-only wheels
@@ -151,7 +158,7 @@ the sampling warp of an SC two-integrator loop when comparing across clocks.
 
 AnadigmDesigner2 is fully scriptable over COM — no GUI needed. You can build
 circuits, set CAM parameters, wire contacts, and export AHF-compatible hex that
-this library streams unchanged. See **[docs/AD2_COM_AUTOMATION.md](docs/AD2_COM_AUTOMATION.md)**.
+this library streams unchanged. See **[docs/AD2_COM_AUTOMATION.md](https://github.com/bshepp/fpaa-tools/blob/main/docs/AD2_COM_AUTOMATION.md)**.
 
 The essentials: `Workspace.Chips.Add(9, name)` — chip type **9** is the AN231E04;
 the CAM library string is `AnadigmApex\<CamName>`; and `chip.WriteConfigData(path, 0)`
@@ -160,7 +167,7 @@ the CAM library string is `AnadigmApex\<CamName>`; and `chip.WriteConfigData(pat
 ## Hardware reference
 
 Pin map, clock-select modes, and the Pi 5 SPI requirements:
-**[docs/PIKA_HARDWARE.md](docs/PIKA_HARDWARE.md)**.
+**[docs/PIKA_HARDWARE.md](https://github.com/bshepp/fpaa-tools/blob/main/docs/PIKA_HARDWARE.md)**.
 
 ## Scope, honestly
 
@@ -182,4 +189,4 @@ take it, use it, no credit required.
 
 ## License
 
-MIT No Attribution. See [LICENSE](LICENSE).
+MIT No Attribution. See [LICENSE](https://github.com/bshepp/fpaa-tools/blob/main/LICENSE).
