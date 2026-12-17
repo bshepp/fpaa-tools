@@ -1,7 +1,7 @@
 # fpaa-tools — Raspberry Pi runtime dependencies
 # For the OTC2310K04-PIKA HAT with 4x AN231E04 FPAAs
 
-spidev>=3.6              # SPI interface for FPAA configuration
+spidev>=3.5              # SPI interface for FPAA configuration
 numpy>=1.24.0            # Numerical operations
 
 # GPIO control.

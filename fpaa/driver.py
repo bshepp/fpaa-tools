@@ -31,9 +31,9 @@ from dataclasses import dataclass
 
 # Pi 5 compatibility: stock RPi.GPIO does not work because the Pi 5 kernel
 # removed /sys/class/gpio. The `rpi-lgpio` package is a drop-in shim that
-# imports as `RPi.GPIO` and routes to lgpio. Install with:
-#     pip install rpi-lgpio    # Pi 5
-#     pip install RPi.GPIO     # Pi 3/4 (legacy)
+# imports as `RPi.GPIO` and routes to lgpio; it works on every Pi. Install with:
+#     sudo apt install python3-spidev python3-rpi-lgpio
+# Do not install the original RPi.GPIO alongside it: both provide this module.
 RPI_AVAILABLE = False
 GPIO = None
 spidev = None

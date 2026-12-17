@@ -62,13 +62,15 @@ done
 green "[3/4] Installing system Python deps (apt)"
 # ----------------------------------------------------------------------
 
-# Trixie ships RPi.GPIO 0.7.2 system-wide that works on Pi 5; we use it via
-# --system-site-packages venv. spidev is the SPI userspace lib.
+# `import RPi.GPIO` must come from python3-rpi-lgpio. Do NOT install
+# python3-rpi.gpio: that is the original library, which does not work on a Pi 5,
+# and the two packages conflict -- apt would remove python3-rpi-lgpio to install it.
+# The venv sees these through --system-site-packages. spidev is the SPI userspace lib.
 sudo apt-get update -qq
-sudo apt-get install -y python3-pip python3-venv python3-spidev python3-rpi.gpio git
+sudo apt-get install -y python3-pip python3-venv python3-spidev python3-rpi-lgpio git
 
 # ----------------------------------------------------------------------
-green "[4/4] Setting up Python venv at python/venv"
+green "[4/4] Setting up Python venv at ./venv"
 # ----------------------------------------------------------------------
 
 REPO_PYTHON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,7 +79,7 @@ cd "$REPO_PYTHON_DIR"
 if [[ -d venv ]]; then
     log "venv already exists at $REPO_PYTHON_DIR/venv — leaving in place"
 else
-    log "creating venv with --system-site-packages (inherits RPi.GPIO + spidev)"
+    log "creating venv with --system-site-packages (inherits rpi-lgpio + spidev)"
     python3 -m venv --system-site-packages venv
 fi
 
