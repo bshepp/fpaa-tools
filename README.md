@@ -50,8 +50,14 @@ Two more Pi 5 notes baked into the driver:
 **On a Raspberry Pi (drives real hardware):**
 
 ```bash
-pip install "fpaa-tools[hardware]"   # adds spidev, rpi-lgpio, gpiod
+sudo apt install python3-venv python3-spidev python3-rpi-lgpio
+python3 -m venv --system-site-packages venv
+venv/bin/pip install "fpaa-tools[hardware]"
 ```
+
+The apt packages and `--system-site-packages` matter: `spidev` has no prebuilt wheels on
+PyPI, and `lgpio` (used by `rpi-lgpio`) has none for Python 3.13, so without them pip has
+to compile both — which for `lgpio` also needs SWIG and the lgpio C library.
 
 **On any host (no Pi, no hardware)** — the pure-logic layers (AHF parsing, reconfig
 diffing, measurement analysis) install and run anywhere:
