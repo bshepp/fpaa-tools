@@ -1,0 +1,3 @@
+# A shell script with CRLF line endings does not run ("bash\r: No such file").
+# Keep LF even in a Windows checkout, so copying the tree to a Pi works.
+*.sh text eol=lf
