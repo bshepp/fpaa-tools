@@ -111,9 +111,9 @@ More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
 
   | Signal | Both edges (default) | Rising only (`edges="rising"`) |
   |---|---|---|
-  | 40–90 kHz | right: within 0.2% of rising-only, contamination ≤ 0.6% | right, 0.0% |
-  | 91–93 kHz | up to 0.5% high, 0.3–1.3% | right, 0.0% |
-  | 94–96 kHz | **up to 2.2% high**, up to 8% | right, 0.0% |
+  | 40–85 kHz | right: within 0.15% of rising-only, contamination ≤ 0.2% (312 captures) | right, 0.0% |
+  | 90–93 kHz | up to 0.6% high, 0.1–1.4%; 1 capture in about 90 at 90 kHz read 6% high, 9.5% | right, 0.0% |
+  | 94–96 kHz | **up to 6% high**, up to 15% | right, 0.0% |
   | 97.5–98.5 kHz | **110–199 kHz**, 20–50% | right, 0.0% |
   | 100 kHz | **199.95–200.0 kHz, 0.2–0.8%** in 8 of 10 captures | 100.00 kHz, 0.0% |
   | 102.5–160 kHz | erratic: **62–210 kHz**, right only at 110, 125 and 160 kHz | right, ≤ 0.1% |
@@ -142,10 +142,14 @@ More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
     fired; it reads the pin afterwards, and once it is half a period late the
     rising/falling labels are wrong. At 100 kHz nearly every event gets the
     same label and `period_stats` reads double, with `contamination` under 1%.
-    `level_repeats` is the tell: at most 0.6% of the events in every capture
-    up to 90 kHz, 1.9% to 100% in every both-edge capture that read wrong
-    (and in the ones above 100 kHz that happened to read right). Treat a
-    both-edge capture with `level_repeats` above 1% of its events as overrun.
+    `level_repeats` is the tell: at most 0.2% of the events up to 85 kHz,
+    up to 1.2% in the captures at 90–93 kHz that read within 0.5%, and 1.2%
+    to 100% in every both-edge capture that read further off (and in the ones
+    above 100 kHz that happened to read right). Treat a both-edge capture
+    with `level_repeats` above about 1% of its events as overrun. The test
+    signals had a duty cycle of 0.51–0.52, so the limit corresponds to a
+    shortest high or low phase of about 5.3 µs; a signal with a lopsided duty
+    cycle will reach it at a lower frequency (not tested separately).
   - *Rising only, 250–285 kHz.* Edges are dropped; the reading sticks near
     250 kHz and `contamination` rises from a few percent to 50%.
   - *Rising only, from 290 kHz.* The reading comes back clean and wrong:

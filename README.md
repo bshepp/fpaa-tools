@@ -147,16 +147,21 @@ Pi 5 with sine oscillators stepped from 40 to 450 kHz, one pin per request
 (full table in [docs/PIKA_HARDWARE.md](https://github.com/bshepp/fpaa-tools/blob/main/docs/PIKA_HARDWARE.md)):
 
 - **Both edges** — `GpiodBackend()`, the default: two events per cycle. Right
-  up to about **90 kHz** (within 0.2% of the rising-only reading,
-  `contamination` at most 0.6%). At 94–96 kHz it reads up to 2.2% high with up
-  to 8% contamination. At 100 kHz it read **199.95–200.0 kHz with under 1%
-  contamination** in 8 of 10 captures: double, and not flagged. Above that it
-  is erratic — right at some frequencies, far off at others, and
-  `contamination` can be 0.1% either way. The kernel does not know which edge
-  fired; it reads the pin afterwards, and once it gets there half a period
-  late the labels are wrong. `level_repeats` shows it: at most 0.6% of the
-  events up to 90 kHz, and 1.9% to 100% in every both-edge capture that read
-  wrong.
+  up to about **90 kHz**: none of over 300 captures from 40 to 85 kHz read
+  more than 0.15% away from the rising-only reading, and at 90–93 kHz the
+  reading creeps up to 0.6% high with up to 1.4% `contamination`. The margin
+  there is thin — one 90 kHz capture in about 90 read 6% high (with 9.5%
+  contamination). At 94–96 kHz it reads up to 6% high. At 100 kHz it read
+  **199.95–200.0 kHz with under 1% contamination** in 8 of 10 captures:
+  double, and not flagged. Above that it is erratic — right at some
+  frequencies, far off at others, and `contamination` can be 0.1% either way.
+  The kernel does not know which edge fired; it reads the pin afterwards, and
+  once it gets there half a period late the labels are wrong. `level_repeats`
+  shows it: at most 0.2% of the events up to 85 kHz, about 1% at 90–93 kHz,
+  and 1.2% to 100% in every both-edge capture that read more than 0.5% off.
+  These signals had a duty cycle near 52%; what the capture needs is every
+  high and low phase longer than about 5.3 µs, so a lopsided duty cycle will
+  hit the limit at a lower frequency (not tested separately).
 - **Rising edges only** — `GpiodBackend(edges="rising")`: one event per cycle.
   Right up to about **245 kHz**, with `contamination` at most 0.25% (150 kHz
   read 149.45–149.87 kHz over 75 captures of 0.25 to 5 s). From 250 to
