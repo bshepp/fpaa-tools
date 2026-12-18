@@ -99,7 +99,7 @@ will flood the shared kernel event buffer and silently drop edges from the pins
 you care about.
 
 More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
-6.18 with gpiod 2.2.0 on 2026-12-17 for the figures below):
+6.18 with gpiod 2.2.0 on 2026-12-17/18 for the figures below):
 
 - **Edge capture has a hard limit: the Pi 5 needs about 4 µs to service each
   edge event.** (The kernel also clamps each line request's edge-event buffer
@@ -111,7 +111,7 @@ More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
 
   | Signal | Both edges (default) | Rising only (`edges="rising"`) |
   |---|---|---|
-  | 40–85 kHz | right: within 0.15% of rising-only, contamination ≤ 0.2% (312 captures) | right, 0.0% |
+  | 40–85 kHz | right: within 0.15% of rising-only, contamination ≤ 0.4% (over 300 captures) | right, 0.0% |
   | 90–93 kHz | up to 0.6% high, 0.1–1.4%; 1 capture in about 90 at 90 kHz read 6% high, 9.5% | right, 0.0% |
   | 94–96 kHz | **up to 6% high**, up to 15% | right, 0.0% |
   | 97.5–98.5 kHz | **110–199 kHz**, 20–50% | right, 0.0% |
@@ -142,7 +142,7 @@ More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
     fired; it reads the pin afterwards, and once it is half a period late the
     rising/falling labels are wrong. At 100 kHz nearly every event gets the
     same label and `period_stats` reads double, with `contamination` under 1%.
-    `level_repeats` is the tell: at most 0.2% of the events up to 85 kHz,
+    `level_repeats` is the tell: at most 0.3% of the events up to 85 kHz,
     up to 1.2% in the captures at 90–93 kHz that read within 0.5%, and 1.2%
     to 100% in every both-edge capture that read further off (and in the ones
     above 100 kHz that happened to read right). Treat a both-edge capture
@@ -153,8 +153,8 @@ More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
   - *Rising only, 250–285 kHz.* Edges are dropped; the reading sticks near
     250 kHz and `contamination` rises from a few percent to 50%.
   - *Rising only, from 290 kHz.* The reading comes back clean and wrong:
-    290 → 190 kHz (12 of 13 captures), 300 → 199, 320 → 173–176, 350 → 172, 400 → 199.99,
-    450 → 221, all with 0.0% contamination. Nothing in `period_stats` says
+    290 → 190 kHz (12 of 13 captures), 300 → 199, 320 → 173–176,
+    350 → 172, 400 → 199.99, 450 → 221, all with 0.0% contamination. Nothing in `period_stats` says
     so. A clean rising-only reading above about 170 kHz therefore cannot rule
     out a faster signal. To check one, load the same circuit with its clock
     divider doubled: a true reading halves.
