@@ -156,9 +156,10 @@ Pi 5 with sine oscillators stepped from 40 to 450 kHz, one pin per request
   double, and not flagged. Above that it is erratic — right at some
   frequencies, far off at others, and `contamination` can be 0.1% either way.
   The kernel does not know which edge fired; it reads the pin afterwards, and
-  once it gets there half a period late the labels are wrong. `level_repeats`
-  shows it: at most 0.3% of the events up to 85 kHz, about 1% at 90–93 kHz,
-  and 1.2% to 100% in every both-edge capture that read more than 0.5% off.
+  once it gets there half a period late the labels are wrong.
+  `level_repeat_frac` shows it: at most 0.003 up to 85 kHz, about 0.01 at
+  90–93 kHz, and 0.012 to 1.0 in every both-edge capture that read more than
+  0.5% off. Check it whenever you use both edges.
   These signals had a duty cycle near 52%; what the capture needs is every
   high and low phase longer than about 5.3 µs, so a lopsided duty cycle will
   hit the limit at a lower frequency (not tested separately).
@@ -194,7 +195,7 @@ from fpaa.measure import GpiodBackend, period_stats
 
 be = GpiodBackend(edges="rising")       # one event per cycle; see the limits above
 st = period_stats(be.capture_edges([16], duration_s=1.0).pin(16))
-print(st.f_mean_hz, st.jitter_mad, st.contamination)
+print(st.f_mean_hz, st.jitter_mad, st.contamination, st.level_repeat_frac)
 ```
 
 It separates the oscillator from the readout. Periods outside 0.5–1.5× the

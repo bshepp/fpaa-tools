@@ -142,11 +142,11 @@ More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
     fired; it reads the pin afterwards, and once it is half a period late the
     rising/falling labels are wrong. At 100 kHz nearly every event gets the
     same label and `period_stats` reads double, with `contamination` under 1%.
-    `level_repeats` is the tell: at most 0.3% of the events up to 85 kHz,
-    up to 1.2% in the captures at 90–93 kHz that read within 0.5%, and 1.2%
-    to 100% in every both-edge capture that read further off (and in the ones
-    above 100 kHz that happened to read right). Treat a both-edge capture
-    with `level_repeats` above about 1% of its events as overrun. The test
+    `level_repeat_frac` is the tell: at most 0.003 up to 85 kHz, up to 0.012
+    in the captures at 90–93 kHz that read within 0.5%, and 0.012 to 1.0 in
+    every both-edge capture that read further off (and in the ones above
+    100 kHz that happened to read right). Treat a both-edge capture with
+    `level_repeat_frac` above about 0.01 as overrun. The test
     signals had a duty cycle of 0.51–0.52, so the limit corresponds to a
     shortest high or low phase of about 5.3 µs; a signal with a lopsided duty
     cycle will reach it at a lower frequency (not tested separately).
