@@ -145,10 +145,11 @@ for). What that allows depends on which edges you record:
 
 - **Both edges** — `GpiodBackend()`, the default: two events per cycle. Correct
   at 80 kHz. Already wrong at 150 kHz: about half the edges are lost and
-  `period_stats` reads 166–180 kHz, with ~48% `contamination` as the only clue.
+  `period_stats` reads 166–180 kHz in most captures (69 kHz in one), with
+  ~48% `contamination` as the only clue.
 - **Rising edges only** — `GpiodBackend(edges="rising")`: one event per cycle.
-  Correct at 150 kHz (149.7 kHz, `contamination` under 0.1%). Use it for
-  frequency and jitter. `duty` needs both edges and refuses a rising-only capture.
+  Correct at 150 kHz (149.55–149.87 kHz over 60 captures of 0.25 to 5 s,
+  `contamination` at most 0.16%). Use it for frequency and jitter. `duty` needs both edges and refuses a rising-only capture.
 
 Past the ceiling, readings fail in two ways. The 277 kHz channel reads 262 kHz
 with ~28% contamination — flagged. The 493 kHz channel reads **a clean
