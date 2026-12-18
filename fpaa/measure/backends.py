@@ -16,7 +16,8 @@ class EdgeSeries:
     """Captured transitions for one or more pins.
 
     transitions[pin] is an (N,2) int64 array of rows [timestamp_ns, level],
-    each row a genuine transition (level in {0,1}), in time order.
+    each row a genuine transition (level in {0,1}), in time order. A rising-only
+    capture (``GpiodBackend(edges="rising")``) holds level 1 on every row.
     """
     pins: Tuple[int, ...]
     duration_s: float
@@ -87,13 +88,26 @@ class PollBackend:
 
 
 class GpiodBackend:
-    """Kernel-timestamped BOTH-edge capture via libgpiod v2 (consolidates
-    b1 capture_events / b2 / c0 measure_v). All pins in one request."""
-    name = "gpiod"
+    """Kernel-timestamped edge capture via libgpiod v2 (consolidates
+    b1 capture_events / b2 / c0 measure_v). All pins in one request.
 
-    def __init__(self, chip_dev="/dev/gpiochip0", gpiod_module=None):
+    ``edges="both"`` (default) records rising and falling edges, which duty
+    and amplitude readback need. ``edges="rising"`` records rising edges only,
+    halving the event rate. Use it for frequency and period work above about
+    100 kHz: capture keeps up with roughly 200k events/s, and a 150 kHz signal
+    is 300k events/s with both edges -- about half of them are then lost and
+    ``period_stats`` reads the wrong frequency.
+    """
+    name = "gpiod"
+    EDGES = ("both", "rising")
+
+    def __init__(self, chip_dev="/dev/gpiochip0", gpiod_module=None,
+                 edges="both"):
+        if edges not in self.EDGES:
+            raise ValueError(f"edges must be one of {self.EDGES}, not {edges!r}")
         self.chip_dev = chip_dev
         self._gpiod = gpiod_module
+        self.edges = edges
 
     def _mod(self):
         if self._gpiod is not None:
@@ -106,10 +120,13 @@ class GpiodBackend:
 
     def capture_edges(self, pins, duration_s):
         gpiod = self._mod()
-        from gpiod.line import Edge
-        from gpiod.edge_event import EdgeEvent
+        # Taken from the module in use (not re-imported), so an injected
+        # gpiod_module is honoured for these too.
+        Edge = gpiod.line.Edge
+        EdgeEvent = gpiod.EdgeEvent
         pins = list(pins)
-        settings = gpiod.LineSettings(edge_detection=Edge.BOTH)
+        detection = Edge.RISING if self.edges == "rising" else Edge.BOTH
+        settings = gpiod.LineSettings(edge_detection=detection)
         config = {p: settings for p in pins}
         rows = {p: [] for p in pins}
         with gpiod.request_lines(self.chip_dev, consumer="fpaa-measure",

@@ -72,3 +72,83 @@ def test_gpiodbackend_missing_lib_raises(monkeypatch):
     be = GpiodBackend()  # no injected module
     with pytest.raises(BackendUnavailableError):
         be.capture_edges([16], duration_s=0.001)
+
+
+class _FakeGpiod:
+    """Stand-in for libgpiod v2 that honours the requested edge detection.
+
+    Every requested line sees the same scripted square wave (rise at 0 ns,
+    fall at 5000 ns, period 10000 ns, 4 periods) and delivers only the edges
+    its LineSettings asked for -- so a backend that ignores its edge option
+    gets falling edges back and the tests below see them.
+    """
+
+    class line:
+        class Edge:
+            BOTH = "both"
+            RISING = "rising"
+
+    class EdgeEvent:
+        class Type:
+            RISING_EDGE = "rise"
+            FALLING_EDGE = "fall"
+
+        def __init__(self, timestamp_ns, line_offset, event_type):
+            self.timestamp_ns = timestamp_ns
+            self.line_offset = line_offset
+            self.event_type = event_type
+
+    class LineSettings:
+        def __init__(self, edge_detection=None):
+            self.edge_detection = edge_detection
+
+    class _Request:
+        def __init__(self, outer, config):
+            self._outer = outer
+            self._config = config
+            self._delivered = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def wait_edge_events(self, timeout=None):
+            return not self._delivered
+
+        def read_edge_events(self):
+            self._delivered = True
+            o = self._outer
+            events = []
+            for pin, settings in self._config.items():
+                for k in range(4):
+                    events.append(o.EdgeEvent(k * 10000, pin, o.EdgeEvent.Type.RISING_EDGE))
+                    if settings.edge_detection == o.line.Edge.BOTH:
+                        events.append(o.EdgeEvent(k * 10000 + 5000, pin,
+                                                  o.EdgeEvent.Type.FALLING_EDGE))
+            return sorted(events, key=lambda e: e.timestamp_ns)
+
+    def request_lines(self, path, consumer=None, config=None):
+        return self._Request(self, config)
+
+
+def test_gpiodbackend_captures_both_edges_by_default():
+    be = GpiodBackend(gpiod_module=_FakeGpiod())
+    tr = be.capture_edges([16], duration_s=0.005).pin(16)
+    assert tr.tolist() == [[0, 1], [5000, 0], [10000, 1], [15000, 0],
+                           [20000, 1], [25000, 0], [30000, 1], [35000, 0]]
+
+
+def test_gpiodbackend_rising_only_returns_no_falling_edges():
+    # Halving the event rate is the point: a 150 kHz signal is 300k events/s
+    # with both edges, which is past what the capture path can keep up with.
+    be = GpiodBackend(gpiod_module=_FakeGpiod(), edges="rising")
+    tr = be.capture_edges([16], duration_s=0.005).pin(16)
+    assert tr.tolist() == [[0, 1], [10000, 1], [20000, 1], [30000, 1]]
+
+
+def test_gpiodbackend_rejects_unknown_edges_value():
+    # A misspelt option must not silently fall back to both-edge capture.
+    with pytest.raises(ValueError, match="falling"):
+        GpiodBackend(gpiod_module=_FakeGpiod(), edges="falling")

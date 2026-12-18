@@ -5,6 +5,7 @@ Each test reproduces, on synthetic edges, a way a bench result was once wrong.
 import math
 
 import numpy as np
+import pytest
 
 from conftest import make_transitions
 from fpaa.measure import ldi_dewarp, period_stats
@@ -86,3 +87,20 @@ def test_ldi_dewarp():
     # negligible at high oversampling, NaN past the fold
     assert abs(ldi_dewarp(6000.0, 16e6) - 6000.0) < 0.01
     assert math.isnan(ldi_dewarp(30_000.0, 50_000.0))
+
+
+def _rising_only(freq_hz, n):
+    """Rows [timestamp_ns, 1] for n evenly spaced rising edges."""
+    period_ns = 1e9 / freq_hz
+    ts = np.round(np.arange(n) * period_ns).astype(np.int64)
+    return np.column_stack([ts, np.ones(n, dtype=np.int64)])
+
+
+def test_period_stats_rising_only_capture_has_no_level_repeats():
+    # A rising-only capture has the same level on every row by construction.
+    # Counting those as "dropped edges" would flag a clean capture as broken.
+    st = period_stats(_rising_only(150e3, 3000))
+    assert st.level_repeats == 0
+    assert st.contamination == 0.0
+    assert st.f_mean_hz == pytest.approx(150e3, rel=1e-4)
+

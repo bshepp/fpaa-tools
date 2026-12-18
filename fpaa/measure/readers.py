@@ -67,7 +67,8 @@ class PeriodStats:
     frac_short: float = float("nan")
     frac_long: float = float("nan")
     min_over_med: float = float("nan")
-    level_repeats: int = 0             # consecutive same-level events (dropped edges)
+    level_repeats: int = 0             # consecutive same-level events (dropped edges);
+                                       # 0 for a rising-only capture, where it cannot be measured
 
     @property
     def contamination(self) -> float:
@@ -94,7 +95,11 @@ def period_stats(trans: np.ndarray, min_periods: int = 8) -> PeriodStats:
     st = PeriodStats()
     if trans.ndim != 2 or trans.shape[0] < 2:
         return st
-    st.level_repeats = int(np.count_nonzero(np.diff(trans[:, 1]) == 0))
+    levels = trans[:, 1]
+    if np.any(levels == 0):
+        st.level_repeats = int(np.count_nonzero(np.diff(levels) == 0))
+    # else: a rising-only capture repeats level 1 on every row by construction;
+    # dropped edges show up there as frac_long instead.
     per = periods(trans) / 1e9
     st.n_periods = int(per.size)
     if per.size < min_periods:
@@ -132,6 +137,7 @@ def duty(trans: np.ndarray) -> Duty:
     last_rise = None
     pending_high = None   # high-time since the last rise, once its fall is seen
     n_periods = 0
+    saw_fall = False
     for ts, lv in trans:
         if lv == 1:  # rising edge closes the previous period
             if prev_rise is not None:
@@ -143,11 +149,15 @@ def duty(trans: np.ndarray) -> Duty:
             last_rise = ts
             pending_high = None
         else:  # falling edge
+            saw_fall = True
             if last_rise is not None:
                 pending_high = ts - last_rise
                 last_rise = None
     if total_ns <= 0:
         raise NoEdgesError("no complete high-low-high period in transitions")
+    if not saw_fall:
+        raise NoEdgesError("no falling edges in transitions: duty needs a "
+                           "both-edge capture, not a rising-only one")
     return Duty(duty=float(high_ns / total_ns),
                 freq_hz=float(n_periods / (total_ns / 1e9)),
                 n_transitions=int(len(trans)))

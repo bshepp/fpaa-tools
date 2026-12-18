@@ -71,3 +71,12 @@ def test_periods_are_one_millisecond():
 def test_duty_raises_on_empty():
     with pytest.raises(NoEdgesError):
         duty(np.empty((0, 2), dtype=np.int64))
+
+
+def test_duty_refuses_rising_only_capture():
+    # With no falling edges there is no high-time to measure. Returning a duty
+    # of 0.0 would look like a real reading of a signal that is stuck low.
+    ts = np.arange(50, dtype=np.int64) * 10000
+    rising_only = np.column_stack([ts, np.ones(50, dtype=np.int64)])
+    with pytest.raises(NoEdgesError, match="falling"):
+        duty(rising_only)
