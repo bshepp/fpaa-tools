@@ -69,6 +69,10 @@ class PeriodStats:
     min_over_med: float = float("nan")
     level_repeats: int = 0             # consecutive same-level events (dropped edges);
                                        # 0 for a rising-only capture, where it cannot be measured
+    level_repeat_frac: float = 0.0     # level_repeats as a share of neighbouring event pairs.
+                                       # Above ~0.01 a both-edge capture was overrun: edges
+                                       # were dropped or mislabelled, and f_mean_hz can be
+                                       # off by up to 2x with low contamination
 
     @property
     def contamination(self) -> float:
@@ -98,6 +102,7 @@ def period_stats(trans: np.ndarray, min_periods: int = 8) -> PeriodStats:
     levels = trans[:, 1]
     if np.any(levels == 0):
         st.level_repeats = int(np.count_nonzero(np.diff(levels) == 0))
+        st.level_repeat_frac = st.level_repeats / (len(levels) - 1)
     # else: a rising-only capture repeats level 1 on every row by construction;
     # dropped edges show up there as frac_long instead.
     per = periods(trans) / 1e9

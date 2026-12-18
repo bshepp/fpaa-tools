@@ -104,3 +104,35 @@ def test_period_stats_rising_only_capture_has_no_level_repeats():
     assert st.contamination == 0.0
     assert st.f_mean_hz == pytest.approx(150e3, rel=1e-4)
 
+
+
+def _mislabelled(freq_hz, n):
+    """A both-edge capture the kernel labelled too late: edges every half
+    period, nearly all tagged rising (one in fifty still tagged falling).
+    This is what a 100 kHz signal looked like on the bench."""
+    half_ns = 0.5e9 / freq_hz
+    ts = np.round(np.arange(n) * half_ns).astype(np.int64)
+    lv = np.ones(n, dtype=np.int64)
+    lv[25::50] = 0
+    return np.column_stack([ts, lv])
+
+
+def test_level_repeat_frac_flags_a_mislabelled_both_edge_capture():
+    # The frequency reads double and contamination stays low, so neither
+    # warns. The share of same-level neighbours is what gives it away.
+    st = period_stats(_mislabelled(100e3, 4000))
+    assert st.f_mean_hz == pytest.approx(200e3, rel=0.01)   # the wrong answer
+    assert st.contamination < 0.05                          # ...and no flag
+    assert st.level_repeat_frac > 0.9
+
+
+def test_level_repeat_frac_is_the_share_of_same_level_neighbours():
+    tr = make_transitions(1000.0, duration_s=0.05)
+    assert period_stats(tr).level_repeat_frac == 0.0
+    dropped = np.delete(tr, 11, axis=0)                 # one falling edge lost
+    assert period_stats(dropped).level_repeat_frac == pytest.approx(1 / (len(dropped) - 1))
+
+
+def test_level_repeat_frac_is_zero_for_a_rising_only_capture():
+    # Same reasoning as level_repeats: it cannot be measured there.
+    assert period_stats(_rising_only(150e3, 3000)).level_repeat_frac == 0.0
