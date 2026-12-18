@@ -98,34 +98,99 @@ Keep high-rate signals in their own `gpiod` request. A pin emitting ~240k edges/
 will flood the shared kernel event buffer and silently drop edges from the pins
 you care about.
 
-Two more limits, measured on the bench (Pi 5; kernel 6.12 on 2026-07-21, and
-6.18 on 2026-12-17 for the figures below):
+More limits, measured on the bench (one Pi 5; kernel 6.12 on 2026-07-21, and
+6.18 with gpiod 2.2.0 on 2026-12-17 for the figures below):
 
-- **Capture keeps up with about 200k edge events per second on a pin.** (The
-  kernel also clamps each line request's edge-event buffer to ~1024 events,
-  regardless of the `event_buffer_size` requested.) What that means in signal
-  frequency depends on the edges recorded. Readings of the 4osc reference
-  config, 0.25 s captures, one pin per request:
+- **Edge capture has a hard limit: the Pi 5 needs about 4 µs to service each
+  edge event.** (The kernel also clamps each line request's edge-event buffer
+  to ~1024 events, regardless of the `event_buffer_size` requested.) What that
+  means in signal frequency depends on the edges recorded. Readings of sine
+  oscillators stepped from 40 to 450 kHz (one per chip, 2 or 4 MHz clock), one
+  pin per request, 0.4–0.5 s captures, the capturing process kept off CPU 0
+  in all but the first pass:
 
-  | Channel | Both edges (default) | Rising only (`edges="rising"`) |
+  | Signal | Both edges (default) | Rising only (`edges="rising"`) |
   |---|---|---|
-  | 80 kHz | 80.1 kHz, 0.1–0.2% contamination | 80.07 kHz, 0.0% |
-  | 150 kHz | **166–180 kHz** (once 69 kHz), 48–61% contamination | 149.55–149.87 kHz, at most 0.16% |
-  | 277 kHz | **128–153 kHz**, 41–46% | **262 kHz**, 27–28% |
-  | 493 kHz | **141–219 kHz**, 12–35% | **200.0 kHz, 0.0%** |
+  | 40–90 kHz | right: within 0.2% of rising-only, contamination ≤ 0.6% | right, 0.0% |
+  | 91–93 kHz | up to 0.5% high, 0.3–1.3% | right, 0.0% |
+  | 94–96 kHz | **up to 2.2% high**, up to 8% | right, 0.0% |
+  | 97.5–98.5 kHz | **110–199 kHz**, 20–50% | right, 0.0% |
+  | 100 kHz | **199.95–200.0 kHz, 0.2–0.8%** in 8 of 10 captures | 100.00 kHz, 0.0% |
+  | 102.5–160 kHz | erratic: **62–210 kHz**, right only at 110, 125 and 160 kHz | right, ≤ 0.1% |
+  | 170–245 kHz | erratic: right at 170–200 and 220 kHz, **108–123 or ~219 kHz** elsewhere | right, ≤ 0.25% |
+  | 250 kHz | **213 kHz**, 32–33% | 247.0–250.0 kHz, 0.1–5.7% (marginal) |
+  | 255–285 kHz | **81–218 kHz**, 25–50% | **236–262 kHz**, 4–50% |
+  | 290–450 kHz | **75–229 kHz**, 6–50% | **172–222 kHz, 0.0%** |
+  | 493 kHz (4osc) | **141–219 kHz**, 12–45% | **193–200 kHz, 0.0%** |
 
-  Bold readings are wrong. The 150 kHz rising-only cell covers 60 captures of
-  0.25 to 5 s over 20 fresh configurations, on gpiod 2.2.0 and 2.6.0; at low
-  frequency (0.5–5 kHz) the two modes agree to within 0.01%.
-  So: both-edge capture is good at 80 kHz and not at
-  150 kHz; rising-only capture is good at 150 kHz; and the 277 and 493 kHz
-  channels need a scope. Note the last cell — past the ceiling a reading can
-  come back clean, at the ceiling rate, with nothing in `period_stats` to say
-  so. Treat any result near 200k events/s as the instrument, not the signal.
+  Bold readings are wrong; percentages are `contamination`. "Right" for
+  rising-only means: contamination as shown, the event count matching the
+  reading to 0.7%, and the reading within 0.6% of twice the reading of the
+  same capacitor values on half the clock (that offset is already 0.1–0.2% at
+  100–150 kHz and grows smoothly, so it is most likely the circuit, not the
+  capture). The 150 kHz channel of 4osc read 149.45–149.87 kHz over 75
+  rising-only captures of 0.25 to 5 s across 25 fresh configurations, on gpiod
+  2.2.0 and 2.6.0; a 10 s capture at 240 kHz held 0.11% contamination. At low
+  frequency (0.5–5 kHz) the two modes agree to within 0.01%. Accuracy figures
+  come from the two chips whose oscillators repeated to 0.2% between loads;
+  the other two wandered by up to several percent, in both modes alike, and
+  count only towards contamination.
+
+  What goes wrong, and what shows it:
+
+  - *Both edges, from about 94 kHz.* The kernel does not know which edge
+    fired; it reads the pin afterwards, and once it is half a period late the
+    rising/falling labels are wrong. At 100 kHz nearly every event gets the
+    same label and `period_stats` reads double, with `contamination` under 1%.
+    `level_repeats` is the tell: at most 0.6% of the events in every capture
+    up to 90 kHz, 1.9% to 100% in every both-edge capture that read wrong
+    (and in the ones above 100 kHz that happened to read right). Treat a
+    both-edge capture with `level_repeats` above 1% of its events as overrun.
+  - *Rising only, 250–285 kHz.* Edges are dropped; the reading sticks near
+    250 kHz and `contamination` rises from a few percent to 50%.
+  - *Rising only, from 290 kHz.* The reading comes back clean and wrong:
+    290 → 190 kHz (12 of 13 captures), 300 → 199, 320 → 173–176, 350 → 172, 400 → 199.99,
+    450 → 221, all with 0.0% contamination. Nothing in `period_stats` says
+    so. A clean rising-only reading above about 170 kHz therefore cannot rule
+    out a faster signal. To check one, load the same circuit with its clock
+    divider doubled: a true reading halves.
+
   (Earlier notes here said 150 kHz "verifies exactly" with the default
   backend. That was most likely a raw median falling between two artifact
-  peaks: the both-edge data above has peaks near 5.5 and 14 µs and a raw
-  median of 153 kHz.)
+  peaks: the both-edge data has peaks near 5.5 and 14 µs and a raw median of
+  153 kHz.)
+- **Where the capturing process runs matters above about 150 kHz.** GPIO edge
+  interrupts are serviced on CPU 0 (Raspberry Pi OS default; 80,095
+  interrupts on CPU 0 and none elsewhere during 1 s of an 80 kHz capture).
+  Rising-only captures, one pin, by where the process was pinned:
+
+  | Signal | Process on CPU 0 | Process on another core |
+  |---|---|---|
+  | 45–120 kHz | 97–100% of events, contamination ≤ 0.02% | 99.9–100%, ≤ 0.02% |
+  | 150–180 kHz | 82–99%, 0.05–1.9% | 99.7–100%, ≤ 0.05% |
+  | 195–245 kHz | 38–84%, 5.9–6.2% | 99.3–99.9%, ≤ 0.25% |
+
+  Unpinned, the scheduler usually keeps the process off CPU 0 but not always
+  (2 of 3 captures at 200 kHz lost about 20% in one run). Use
+  `taskset -c 1-3 python ...`. Sharing a core with another busy process cost
+  about half the events at 85, 150, 200 and 240 kHz. In both cases
+  `f_mean_hz` stayed within 0.1% in nearly every capture, because a burst of
+  lost edges is a single long gap that `period_stats` sets aside; the few
+  readings that moved further carried 3–6% contamination. The period sequence
+  has holes, though: check `n_periods` against `f_mean_hz` times the duration
+  before using such a capture for spectra or entropy. Asking for a larger
+  kernel buffer (`event_buffer_size` 1024 or 16384) did not cure the CPU 0
+  losses and added up to 12% contamination at 220–240 kHz on the other cores.
+- **Pins in one request share the limit.** Rising-only: three pins totalling
+  255k events/s (80 + 85 + 90 kHz) all read right with ≤ 0.07% contamination;
+  two totalling 328k (160 + 170 kHz) did not (one read 4% high, 7%
+  contamination). Both edges: three pins totalling 300k events/s
+  (45 + 50 + 55 kHz) read within 0.3% with up to 1.1% contamination; 325k
+  (47.5 + 52.5 + 65 kHz) put one pin 6% high. Even when the means hold,
+  `jitter_mad` rises from under 1% to 3–19%: interrupts from different pins
+  delay each other's timestamps.
+- **A capture is held in memory until it returns**, at roughly 150 MB per
+  million events (10 s at 240 kHz: 2.4M events, 374 MB peak).
 - **Analog outputs read through a digital GPIO produce threshold chatter** —
   bursts of extra edges at each level crossing. Estimate frequency from the
   **median rise-to-rise period**; the mean edge rate lies in both directions
