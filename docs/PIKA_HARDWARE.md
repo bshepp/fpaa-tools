@@ -116,7 +116,7 @@ Two more limits, measured on the bench (Pi 5; kernel 6.12 on 2026-07-21, and
 
   Bold readings are wrong. The 150 kHz rising-only cell covers 60 captures of
   0.25 to 5 s over 20 fresh configurations, on gpiod 2.2.0 and 2.6.0; at low
-  frequency (0.5–5 kHz) the two modes agree to within about 20 ppm.
+  frequency (0.5–5 kHz) the two modes agree to within 0.01%.
   So: both-edge capture is good at 80 kHz and not at
   150 kHz; rising-only capture is good at 150 kHz; and the 277 and 493 kHz
   channels need a scope. Note the last cell — past the ceiling a reading can
