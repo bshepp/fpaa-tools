@@ -134,21 +134,34 @@ measuring a correlation *between channels*, `PollBackend` will lie to you.
 
 Also keep high-rate signals out of a shared `gpiod` request: a pin emitting
 ~240k edges/s floods the kernel event buffer and silently drops ~1.3% of the
-other pins' edges.
+other pins' edges. Sharing costs timing even when nothing is dropped: in one
+run with the 80 and 150 kHz channels in a single rising-only request, the mean
+frequencies held but `jitter_mad` went from under 1% to about 5% and 19%.
 
-There is a hard ceiling behind that: the kernel clamps a line request's
+There is a hard ceiling behind that. Capture keeps up with about **200k edge
+events per second** on a pin (the kernel also clamps a line request's
 edge-event buffer to ~1024 events no matter what `event_buffer_size` you ask
-for, so sustained loss-free capture ends around 100–200k edges/s. In practice
-GPIO frequency measurements are trustworthy up to ~150 kHz per pin — bench
-runs confirm the 80 and 150 kHz 4osc channels exactly, while the 277 and
-493 kHz channels show activity but need a scope for frequency verification.
+for). What that allows depends on which edges you record:
+
+- **Both edges** — `GpiodBackend()`, the default: two events per cycle. Correct
+  at 80 kHz. Already wrong at 150 kHz: about half the edges are lost and
+  `period_stats` reads 166–180 kHz, with ~48% `contamination` as the only clue.
+- **Rising edges only** — `GpiodBackend(edges="rising")`: one event per cycle.
+  Correct at 150 kHz (149.7 kHz, `contamination` under 0.1%). Use it for
+  frequency and jitter. `duty` needs both edges and refuses a rising-only capture.
+
+Past the ceiling, readings fail in two ways. The 277 kHz channel reads 262 kHz
+with ~28% contamination — flagged. The 493 kHz channel reads **a clean
+200.0 kHz with 0% contamination** — not flagged at all. A reading near 200k
+events/s is the ceiling, not your signal; those two channels need a scope.
 
 **Use `period_stats` for jitter and frequency, not `std/mean`.**
 
 ```python
 from fpaa.measure import GpiodBackend, period_stats
 
-st = period_stats(GpiodBackend().capture_edges([16], duration_s=1.0).pin(16))
+be = GpiodBackend(edges="rising")       # one event per cycle; see the ceiling above
+st = period_stats(be.capture_edges([16], duration_s=1.0).pin(16))
 print(st.f_mean_hz, st.jitter_mad, st.contamination)
 ```
 

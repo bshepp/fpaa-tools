@@ -98,14 +98,31 @@ Keep high-rate signals in their own `gpiod` request. A pin emitting ~240k edges/
 will flood the shared kernel event buffer and silently drop edges from the pins
 you care about.
 
-Two more limits, measured on the bench (Pi 5, kernel 6.12, 2026-07-21):
+Two more limits, measured on the bench (Pi 5; kernel 6.12 on 2026-07-21, and
+6.18 on 2026-12-17 for the figures below):
 
-- **The kernel clamps each line request's edge-event buffer to ~1024 events**,
-  regardless of the `event_buffer_size` requested. Sustained loss-free capture
-  therefore ends around 100–200k edges/s, and GPIO frequency checks are only
-  trustworthy up to **~150 kHz per pin**. The 4osc reference config's 80 and
-  150 kHz channels verify exactly; its 277 and 493 kHz channels show edge
-  activity but need a scope for frequency confirmation.
+- **Capture keeps up with about 200k edge events per second on a pin.** (The
+  kernel also clamps each line request's edge-event buffer to ~1024 events,
+  regardless of the `event_buffer_size` requested.) What that means in signal
+  frequency depends on the edges recorded. Readings of the 4osc reference
+  config, 0.25 s captures, one pin per request:
+
+  | Channel | Both edges (default) | Rising only (`edges="rising"`) |
+  |---|---|---|
+  | 80 kHz | 80.1 kHz, 0.1–0.2% contamination | 80.07 kHz, 0.0% |
+  | 150 kHz | **166–180 kHz**, ~48% contamination | 149.7 kHz, 0.0–0.1% |
+  | 277 kHz | **128–153 kHz**, 41–46% | **262 kHz**, 27–28% |
+  | 493 kHz | **141–219 kHz**, 12–35% | **200.0 kHz, 0.0%** |
+
+  Bold readings are wrong. So: both-edge capture is good at 80 kHz and not at
+  150 kHz; rising-only capture is good at 150 kHz; and the 277 and 493 kHz
+  channels need a scope. Note the last cell — past the ceiling a reading can
+  come back clean, at the ceiling rate, with nothing in `period_stats` to say
+  so. Treat any result near 200k events/s as the instrument, not the signal.
+  (Earlier notes here said 150 kHz "verifies exactly" with the default
+  backend. That was most likely a raw median falling between two artifact
+  peaks: the both-edge data above has peaks near 5.5 and 14 µs and a raw
+  median of 153 kHz.)
 - **Analog outputs read through a digital GPIO produce threshold chatter** —
   bursts of extra edges at each level crossing. Estimate frequency from the
   **median rise-to-rise period**; the mean edge rate lies in both directions
