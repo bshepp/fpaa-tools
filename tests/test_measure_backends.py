@@ -1,3 +1,4 @@
+import gc
 import sys
 
 import numpy as np
@@ -152,3 +153,55 @@ def test_gpiodbackend_rejects_unknown_edges_value():
     # A misspelt option must not silently fall back to both-edge capture.
     with pytest.raises(ValueError, match="falling"):
         GpiodBackend(gpiod_module=_FakeGpiod(), edges="falling")
+
+
+@pytest.fixture
+def gc_on():
+    """Run a test with the garbage collector on, and put its state back after."""
+    was_enabled = gc.isenabled()
+    gc.enable()
+    yield
+    if was_enabled:
+        gc.enable()
+    else:
+        gc.disable()
+
+
+class _GcProbeGpiod(_FakeGpiod):
+    """_FakeGpiod that notes whether the collector was on while events were read."""
+
+    def __init__(self, fail=False):
+        self.gc_enabled_during_read = None
+        self.fail = fail
+
+    class _Request(_FakeGpiod._Request):
+        def read_edge_events(self):
+            self._outer.gc_enabled_during_read = gc.isenabled()
+            if self._outer.fail:
+                raise OSError("read failed")
+            return super().read_edge_events()
+
+
+def test_gpiodbackend_pauses_the_garbage_collector_while_capturing(gc_on):
+    # A full collection stopped the loop for 11 ms on a Pi 5, and the edges that
+    # arrived meanwhile were lost: about 2200 of them at 200 kHz.
+    fake = _GcProbeGpiod()
+    GpiodBackend(gpiod_module=fake).capture_edges([16], duration_s=0.005)
+    assert fake.gc_enabled_during_read is False
+
+
+def test_gpiodbackend_turns_the_garbage_collector_back_on_after_capturing(gc_on):
+    GpiodBackend(gpiod_module=_GcProbeGpiod()).capture_edges([16], duration_s=0.005)
+    assert gc.isenabled()
+
+
+def test_gpiodbackend_leaves_the_garbage_collector_off_if_the_caller_had_it_off(gc_on):
+    gc.disable()
+    GpiodBackend(gpiod_module=_GcProbeGpiod()).capture_edges([16], duration_s=0.005)
+    assert not gc.isenabled()
+
+
+def test_gpiodbackend_turns_the_garbage_collector_back_on_when_capture_fails(gc_on):
+    with pytest.raises(OSError):
+        GpiodBackend(gpiod_module=_GcProbeGpiod(fail=True)).capture_edges([16], duration_s=0.005)
+    assert gc.isenabled()
