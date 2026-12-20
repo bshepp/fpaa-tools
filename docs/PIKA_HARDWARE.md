@@ -116,7 +116,7 @@ on kernel 6.18.65 on 2026-12-19):
   | 90–93 kHz | right to 1.7% high from run to run, 0.1–4%; one capture at 90 kHz read 6% high, 9.5% | right, 0.0% |
   | 94–96 kHz | **up to 9% high**, up to 16% | right, 0.0% |
   | 97.5–98.5 kHz | **104–199 kHz**, 20–50% | right, 0.0% |
-  | 100 kHz | **198.6–200.7 kHz** in 72 of 74 captures; 0.1–2.8% on kernel 6.18.50 (one capture 48%), 9–30% on 6.18.65 | 100.00 kHz, 0.0% |
+  | 100 kHz | **198.6–200.7 kHz** in 114 of 122 captures, 0.1–30% (once 48%); 5 captures read right | 100.00 kHz, 0.0% |
   | 102.5–160 kHz | erratic: **62–210 kHz**, right only at 110, 125 and 160 kHz | right, ≤ 0.1% |
   | 170–245 kHz | erratic: right at 170–200 and 220 kHz, **108–123 or ~219 kHz** elsewhere | right, ≤ 0.25% |
   | 250 kHz | **213 kHz**, 32–33% | 247.0–250.0 kHz, 0.04–5.7% (marginal) |
@@ -145,11 +145,15 @@ on kernel 6.18.65 on 2026-12-19):
   - *Both edges, from about 90 kHz.* The kernel does not know which edge
     fired; it reads the pin afterwards, and once it is half a period late the
     rising/falling labels are wrong. At 100 kHz most events get the same
-    label and `period_stats` reads double. How clean that looks depends on
-    the kernel: on 6.18.50 `level_repeat_frac` was 0.95–1.0 and
-    `contamination` stayed under 3% in all but one capture; on 6.18.65 it
-    was 0.55–0.84 and contamination rose to 9–30%, with the reading still
-    doubled. `level_repeat_frac` is the tell on both: at most 0.003 up to
+    label and `period_stats` reads double. Every edge is still captured
+    (200k events/s); only the labels are wrong. How clean the doubled
+    reading looks varies from one capture to the next: `level_repeat_frac`
+    anywhere from 0.35 to 1.0 and `contamination` from 0.1% to 30%. In one
+    test 10 of 96 captures at 100–102.5 kHz were labelled correctly and read
+    right. What selects the state was not found. It is not the kernel
+    version: clean and noisy doubled readings both turned up on 6.18.65
+    within minutes of each other, as they had on 6.18.50.
+    `level_repeat_frac` is the tell in every case: at most 0.003 up to
     85 kHz, up to 0.012
     in the captures at 90–93 kHz that read within 0.5%, and 0.012 to 1.0 in
     every both-edge capture that read further off (and in the ones above

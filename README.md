@@ -152,14 +152,17 @@ Pi 5 (kernels 6.18.50 and 6.18.65) with sine oscillators stepped from 40 to
   more than 0.2% away from the rising-only reading (counting the channels
   whose oscillators held steady). At 90 kHz it is already unreliable: readings ran from right to 1.7% high from one run to the next,
   with up to 4% `contamination`, and one capture read 6% high. At 94–96 kHz
-  it reads up to 9% high. At 100 kHz it reads **double**: 198.6–200.7 kHz in
-  72 of 74 captures. Whether `contamination` flags that depends on the
-  kernel: it was under 3% in 51 of 52 doubled captures on 6.18.50, low
-  enough to pass for a clean reading, and 9–30% on 6.18.65. Above 100 kHz it
-  is erratic — right at some frequencies, far off at others, and
-  `contamination` can be 0.1% either way.
+  it reads up to 9% high. At 100 kHz it usually reads **double**:
+  198.6–200.7 kHz in 114 of 122 captures. `contamination` does not reliably
+  flag that. With a doubled reading it ranged from 0.1% to 30% from one
+  capture and one run to the next, on both kernels, so it can pass for a
+  clean reading; a few captures read right. Above 100 kHz it is erratic —
+  right at some frequencies, far off at others, and `contamination` can be
+  0.1% either way.
   The kernel does not know which edge fired; it reads the pin afterwards, and
-  once it gets there half a period late the labels are wrong.
+  once it gets there half a period late the labels are wrong. The edges
+  themselves are all there (200k events/s at 100 kHz); it is their
+  rising/falling labels that go wrong.
   `level_repeat_frac` shows it on both kernels: at most 0.003 up to 85 kHz,
   up to 0.012 in the 90 kHz captures that read within 0.5%, and 0.012 to 1.0
   in every both-edge capture that read more than 0.5% off. Check it whenever
