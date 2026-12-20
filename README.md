@@ -153,7 +153,7 @@ Pi 5 (kernels 6.18.50 and 6.18.65) with sine oscillators stepped from 40 to
   whose oscillators held steady). At 90 kHz it is already unreliable: readings ran from right to 1.7% high from one run to the next,
   with up to 4% `contamination`, and one capture read 6% high. At 94–96 kHz
   it reads up to 9% high. At 100 kHz it usually reads **double**:
-  198.6–200.7 kHz in 114 of 122 captures. `contamination` does not reliably
+  198.6–200.7 kHz in 135 of 144 captures. `contamination` does not reliably
   flag that. With a doubled reading it ranged from 0.1% to 30% from one
   capture and one run to the next, on both kernels, so it can pass for a
   clean reading; a few captures read right. Above 100 kHz it is erratic —

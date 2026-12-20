@@ -116,7 +116,7 @@ on kernel 6.18.65 on 2026-12-19):
   | 90–93 kHz | right to 1.7% high from run to run, 0.1–4%; one capture at 90 kHz read 6% high, 9.5% | right, 0.0% |
   | 94–96 kHz | **up to 9% high**, up to 16% | right, 0.0% |
   | 97.5–98.5 kHz | **104–199 kHz**, 20–50% | right, 0.0% |
-  | 100 kHz | **198.6–200.7 kHz** in 114 of 122 captures, 0.1–30% (once 48%); 5 captures read right | 100.00 kHz, 0.0% |
+  | 100 kHz | **198.6–200.7 kHz** in 135 of 144 captures, 0.1–30% (once 48%); 6 captures read right | 100.00 kHz, 0.0% |
   | 102.5–160 kHz | erratic: **62–210 kHz**, right only at 110, 125 and 160 kHz | right, ≤ 0.1% |
   | 170–245 kHz | erratic: right at 170–200 and 220 kHz, **108–123 or ~219 kHz** elsewhere | right, ≤ 0.25% |
   | 250 kHz | **213 kHz**, 32–33% | 247.0–250.0 kHz, 0.04–5.7% (marginal) |
@@ -152,7 +152,8 @@ on kernel 6.18.65 on 2026-12-19):
     test 10 of 96 captures at 100–102.5 kHz were labelled correctly and read
     right. What selects the state was not found. It is not the kernel
     version: clean and noisy doubled readings both turned up on 6.18.65
-    within minutes of each other, as they had on 6.18.50.
+    within minutes of each other, as they had on 6.18.50, and again after a
+    bootloader update.
     `level_repeat_frac` is the tell in every case: at most 0.003 up to
     85 kHz, up to 0.012
     in the captures at 90–93 kHz that read within 0.5%, and 0.012 to 1.0 in
