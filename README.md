@@ -143,34 +143,40 @@ both edges, three pins totalling 300k events/s read right and 325k did not.
 
 There is a hard limit behind that: a Pi 5 needs about 4 µs to service each edge
 event. Where that bites depends on which edges you record. Measured on one
-Pi 5 with sine oscillators stepped from 40 to 450 kHz, one pin per request
+Pi 5 (kernels 6.18.50 and 6.18.65) with sine oscillators stepped from 40 to
+450 kHz, one pin per request
 (full table in [docs/PIKA_HARDWARE.md](https://github.com/bshepp/fpaa-tools/blob/main/docs/PIKA_HARDWARE.md)):
 
 - **Both edges** — `GpiodBackend()`, the default: two events per cycle. Right
-  up to about **90 kHz**: none of over 300 captures from 40 to 85 kHz read
-  more than 0.15% away from the rising-only reading, and at 90–93 kHz the
-  reading creeps up to 0.6% high with up to 1.4% `contamination`. The margin
-  there is thin — one 90 kHz capture in about 90 read 6% high (with 9.5%
-  contamination). At 94–96 kHz it reads up to 6% high. At 100 kHz it read
-  **199.95–200.0 kHz with under 1% contamination** in 8 of 10 captures:
-  double, and not flagged. Above that it is erratic — right at some
-  frequencies, far off at others, and `contamination` can be 0.1% either way.
+  up to about **85 kHz**: none of about 500 captures from 40 to 85 kHz read
+  more than 0.2% away from the rising-only reading (counting the channels
+  whose oscillators held steady). At 90 kHz it is already unreliable: readings ran from right to 1.7% high from one run to the next,
+  with up to 4% `contamination`, and one capture read 6% high. At 94–96 kHz
+  it reads up to 9% high. At 100 kHz it reads **double**: 198.6–200.7 kHz in
+  72 of 74 captures. Whether `contamination` flags that depends on the
+  kernel: it was under 3% in 51 of 52 doubled captures on 6.18.50, low
+  enough to pass for a clean reading, and 9–30% on 6.18.65. Above 100 kHz it
+  is erratic — right at some frequencies, far off at others, and
+  `contamination` can be 0.1% either way.
   The kernel does not know which edge fired; it reads the pin afterwards, and
   once it gets there half a period late the labels are wrong.
-  `level_repeat_frac` shows it: at most 0.003 up to 85 kHz, about 0.01 at
-  90–93 kHz, and 0.012 to 1.0 in every both-edge capture that read more than
-  0.5% off. Check it whenever you use both edges.
+  `level_repeat_frac` shows it on both kernels: at most 0.003 up to 85 kHz,
+  up to 0.012 in the 90 kHz captures that read within 0.5%, and 0.012 to 1.0
+  in every both-edge capture that read more than 0.5% off. Check it whenever
+  you use both edges.
   These signals had a duty cycle near 52%; what the capture needs is every
   high and low phase longer than about 5.3 µs, so a lopsided duty cycle will
   hit the limit at a lower frequency (not tested separately).
 - **Rising edges only** — `GpiodBackend(edges="rising")`: one event per cycle.
-  Right up to about **245 kHz**, with `contamination` at most 0.25% (150 kHz
-  read 149.45–149.87 kHz over 75 captures of 0.25 to 5 s). From 250 to
-  285 kHz it reads about 250 kHz whatever the signal, with contamination
-  climbing from a few percent to 50% — flagged. From 290 kHz up it reads **a
-  clean, wrong 170–225 kHz with 0.0% contamination**: 300 kHz reads 199 kHz,
-  400 kHz reads 199.99 kHz. Use rising-only for frequency and jitter. `duty`
-  needs both edges and refuses a rising-only capture.
+  Right up to about **245 kHz**, with `contamination` at most 0.25% on an
+  otherwise quiet Pi (150 kHz read 149.45–149.87 kHz over 135 captures of
+  0.25 to 5 s). Between 250 and 285 kHz it reads somewhere from 236 to
+  265 kHz whatever the signal; from 255 kHz the contamination is 2% to 50%,
+  which flags it. From 290 kHz up it reads **a clean, wrong 170–225 kHz with
+  contamination under 0.25%**: 300 kHz reads 199 kHz, 400 kHz reads
+  199.99 kHz. All of this was the same on both kernels. Use rising-only for
+  frequency and jitter. `duty` needs both edges and refuses a rising-only
+  capture.
 
 So a clean rising-only reading above about 170 kHz cannot rule out a faster
 signal by itself. On a switched-capacitor circuit there is a cheap check: load
@@ -178,15 +184,23 @@ the same circuit with its clock divider doubled. A true reading halves.
 
 Above about 150 kHz it also matters where the capturing process runs. GPIO
 interrupts are serviced on CPU 0 (the Raspberry Pi OS default). Pinned to
-CPU 0, a rising-only capture at 195–245 kHz lost 16–62% of its events in
-bursts; on any other core it lost under 1% (`taskset -c 1-3 python ...`).
-Sharing a core with another busy process cost about half the events at every
-frequency tried (85 to 240 kHz). `f_mean_hz` survived both in nearly every
-capture, because a burst of lost edges is one long gap that `period_stats`
-sets aside; the few readings that moved by more than 0.1% carried 3–6%
+CPU 0, a rising-only capture at 195–245 kHz lost 14–97% of its events in
+bursts, about 40% on average; on any other core it kept at least 99.6%
+(`taskset -c 1-3 python ...`). Sharing a core with another busy process cost
+about half the events at every frequency tried (85 to 240 kHz). Even an SSH
+login cost a capture that overlapped it up to 1.3% of its events, with up to
+1% contamination. `f_mean_hz` survived all three in nearly every capture,
+because a burst of lost edges is one long gap that `period_stats` sets
+aside: on CPU 0 it stayed within 0.15% of the other-core reading, and the
+few readings under load that moved by more than 0.1% carried 3–6%
 contamination. The period sequence still has holes in it, so compare
 `n_periods` with `f_mean_hz` times the duration before using such a capture
 for spectra or entropy.
+
+Since 0.6.0 `GpiodBackend` pauses Python's garbage collector while it
+captures and puts it back afterwards. A collection stops the capture loop
+and the edges that arrive meanwhile are lost: a full collection took 11 ms
+on the Pi 5, which is about 2,200 edges at 200 kHz.
 
 **Use `period_stats` for jitter and frequency, not `std/mean`.**
 

@@ -114,11 +114,14 @@ class GpiodBackend:
     ``edges="both"`` (default) records rising and falling edges, which duty
     and amplitude readback need. ``edges="rising"`` records rising edges only,
     halving the event rate. Use it for frequency and period work: on a Pi 5,
-    one pin read correctly up to about 90 kHz with both edges and up to about
+    one pin read correctly up to about 85 kHz with both edges and up to about
     245 kHz rising-only. Past those limits a reading can be wrong with no
     ``contamination`` to show it (a 100 kHz signal captured with both edges
     reads 200 kHz). Measured limits: docs/PIKA_HARDWARE.md, "Measurement
     notes".
+
+    Python's cyclic garbage collector is paused while a capture runs and put
+    back afterwards, because a collection stops the loop and loses edges.
     """
     name = "gpiod"
     EDGES = ("both", "rising")
