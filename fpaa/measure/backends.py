@@ -36,7 +36,27 @@ class EdgeCaptureBackend(Protocol):
         ...
 
 
+import contextlib
+import gc
 import time
+
+
+@contextlib.contextmanager
+def _gc_paused():
+    """Keep Python's cyclic garbage collector out of a capture loop.
+
+    A collection stops the loop, and the edges that arrive meanwhile are lost.
+    On a Pi 5 a full collection took 11 ms, which cost a 200 kHz capture about
+    2200 edges in one gap. The collector's previous state is put back on exit;
+    this is process-wide, so other threads go uncollected for the duration.
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was_enabled:
+            gc.enable()
 
 
 class PollBackend:
@@ -132,7 +152,7 @@ class GpiodBackend:
         config = {p: settings for p in pins}
         rows = {p: [] for p in pins}
         with gpiod.request_lines(self.chip_dev, consumer="fpaa-measure",
-                                 config=config) as req:
+                                 config=config) as req, _gc_paused():
             t_end = time.monotonic() + duration_s
             while True:
                 remaining = t_end - time.monotonic()
