@@ -227,9 +227,14 @@ on kernel 6.18.65 on 2026-12-19):
 - **A capture is held in memory until it returns**, at roughly 150 MB per
   million events (10 s at 240 kHz: 2.4M events, 374 MB peak).
 - **Analog outputs read through a digital GPIO produce threshold chatter** —
-  bursts of extra edges at each level crossing. Estimate frequency from the
-  **median rise-to-rise period**; the mean edge rate lies in both directions
-  (up under chatter, down under dropped events).
+  bursts of extra edges at each level crossing. Estimate frequency with
+  **`period_stats(...).f_mean_hz`**: the mean of the rise-to-rise periods
+  that lie within 50% of the median. The short periods chatter makes and the
+  long ones dropped edges make are set aside and reported as `contamination`.
+  Do not use the raw mean edge rate, which lies in both directions (up under
+  chatter, down under dropped events). Do not use the median period by itself
+  either: on a switched-capacitor signal every period is a whole number of
+  clock cycles, so the median snaps to that grid.
 
 ## Analog gotchas
 
