@@ -206,11 +206,16 @@ on kernel 6.18.65 on 2026-12-19):
   present; readings did not change. The collector's previous state is put
   back when the capture returns or fails.
 - **Other activity on the Pi costs edges too.** An SSH login cost a 200 kHz
-  rising-only capture that overlapped it up to 1.3% of its events, with up
-  to 1% contamination: 12 of 57 captures that overlapped a login lost more
-  than 0.7%, and of 183 that did not, only the 4 hit by a garbage collection
-  did. A monitoring probe that logs in every few minutes is enough to put an
-  outlier into a long run. `f_mean_hz` was unaffected.
+  rising-only capture that overlapped it up to about 3% of its events, with
+  up to 2% contamination. The end of the login session costs as much again:
+  when the user has no other session open, systemd starts a user manager at
+  login and stops it about 10 s after logout. In a 70 s run of 120 captures
+  with one login in the middle, the only 3 captures that lost more than 0.7%
+  (1.2–2.4%) sat on those start and stop events; the other 117 kept at least
+  99.7%. With the capturing process inside a session that stayed open, a
+  login cost at most 1.3%. A monitoring probe that logs in every few minutes
+  is enough to put outliers into a long run. `f_mean_hz` moved by at most
+  0.1%.
 - **Pins in one request share the limit.** Rising-only: three pins totalling
   255k events/s (80 + 85 + 90 kHz) all read right with ≤ 0.07% contamination;
   two totalling 328k (160 + 170 kHz) did not (one read 4% high, 7%

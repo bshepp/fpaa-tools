@@ -188,8 +188,9 @@ CPU 0, a rising-only capture at 195–245 kHz lost 14–97% of its events in
 bursts, about 40% on average; on any other core it kept at least 99.6%
 (`taskset -c 1-3 python ...`). Sharing a core with another busy process cost
 about half the events at every frequency tried (85 to 240 kHz). Even an SSH
-login cost a capture that overlapped it up to 1.3% of its events, with up to
-1% contamination. `f_mean_hz` survived all three in nearly every capture,
+login cost a capture that overlapped it up to about 3% of its events, and
+the end of the login session about 10 s after logout cost as much again.
+`f_mean_hz` survived all three in nearly every capture,
 because a burst of lost edges is one long gap that `period_stats` sets
 aside: on CPU 0 it stayed within 0.15% of the other-core reading, and the
 few readings under load that moved by more than 0.1% carried 3–6%
