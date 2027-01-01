@@ -102,9 +102,6 @@ assemble_chain(["c0.ahf", "c1.ahf", "c2.ahf", "c3.ahf"], "chain.ahf")
 assemble_chain("osc.ahf", "chain.ahf")      # one design replicated to all 4 chips
 ```
 
-Use it rather than `split_ahf_by_chip` for this: the splitter is an inspection
-tool that breaks on every `0xD5` byte, including ones inside configuration data.
-
 ### Runtime reconfiguration (~1 ms, no reset)
 
 `fpaa.reconfig` builds AN231E04 update frames directly. The trick is that you

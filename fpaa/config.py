@@ -86,23 +86,28 @@ def split_ahf_by_chip(data: bytes) -> List[FPAAConfig]:
     Split a raw AHF byte stream into per-chip primary configurations.
 
     Each chip's frame begins with the SYNC byte 0xD5 and ends just before
-    the next 0xD5 (or end-of-stream). Useful for inspection/debugging — not
-    needed for actually sending the configuration to hardware.
+    the next chip's SYNC (or end-of-stream). Blocks are stepped over by their
+    byte counts, so a 0xD5 inside configuration data does not end a frame.
+    Useful for inspection/debugging — not needed for actually sending the
+    configuration to hardware.
     """
     configs: List[FPAAConfig] = []
-
-    # Find every SYNC byte position
-    sync_positions = [i for i, b in enumerate(data) if b == 0xD5]
-    if not sync_positions:
-        return configs
-
-    boundaries = sync_positions + [len(data)]
-    for i in range(len(sync_positions)):
-        start = boundaries[i]
-        end = boundaries[i + 1]
-        frame = data[start:end]
+    start = data.find(0xD5)
+    while start != -1:
+        next_sync = data.find(0xD5, _blocks_end(data, start))
+        frame = data[start:] if next_sync == -1 else data[start:next_sync]
         configs.append(parse_bitstream(frame, chip_id=_chip_id_from_frame(frame)))
+        start = next_sync
     return configs
+
+
+def _blocks_end(data: bytes, start: int) -> int:
+    """Index just past the last data block of the frame whose SYNC is at start."""
+    idx = start + 7                     # sync(1) + JTAG(4) + chip_id(1) + control(1)
+    # A block's byte address always has bit 7 set; the frame's final 0x00 does not.
+    while idx + 2 < len(data) and data[idx] & 0x80:
+        idx += 3 + data[idx + 2] + 1    # header + data + check byte (0x2A)
+    return idx
 
 
 def chip_frame(data: bytes, addr: int) -> bytes:
@@ -110,9 +115,7 @@ def chip_frame(data: bytes, addr: int) -> bytes:
     and set its chain address.
 
     A per-chip export (AD2 ``WriteConfigData`` fmt 0) is ``[0x00 preamble][one
-    0xD5 frame]``, so the frame is everything from the first 0xD5. This is
-    deliberately NOT built on split_ahf_by_chip(), which splits on every 0xD5
-    and mis-fires when configuration data happens to contain that byte.
+    0xD5 frame]``, so the frame is everything from the first 0xD5.
     """
     start = data.find(0xD5)
     if start < 0:
